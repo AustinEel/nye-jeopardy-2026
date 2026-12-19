@@ -1,0 +1,1346 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>NYE Cabin Jeopardy!</title>
+  <script src="https://cdn.tailwindcss.com"></script>
+  <link rel="preconnect" href="https://fonts.googleapis.com" />
+  <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin />
+  <link href="https://fonts.googleapis.com/css2?family=Inter:wght@400;500;600;700;800&family=Oswald:wght@500;600;700&display=swap" rel="stylesheet" />
+  <link rel="stylesheet" href="https://cdnjs.cloudflare.com/ajax/libs/font-awesome/6.5.1/css/all.min.css" />
+  <style>
+    :root {
+      --jeopardy-blue: #060ce9;
+      --jeopardy-blue-dark: #04089e;
+      --jeopardy-blue-deep: #020630;
+      --jeopardy-gold: #ffcc00;
+      --jeopardy-gold-dim: #cfa600;
+    }
+
+    * { box-sizing: border-box; }
+
+    html, body {
+      margin: 0;
+      padding: 0;
+      height: 100%;
+      background: var(--jeopardy-blue-deep);
+      color: #ffffff;
+      font-family: 'Inter', sans-serif;
+      overflow-x: hidden;
+    }
+
+    .font-display {
+      font-family: 'Oswald', sans-serif;
+    }
+
+    /* Classic broadcast text shadows */
+    .jeopardy-shadow {
+      text-shadow: 2px 3px 0 rgba(0, 0, 0, 0.85);
+    }
+    .jeopardy-shadow-lg {
+      text-shadow: 3px 5px 0 rgba(0, 0, 0, 0.9);
+    }
+
+    /* Jeopardy Board Grid */
+    .jeopardy-grid {
+      display: grid;
+      grid-template-columns: repeat(9, minmax(0, 1fr));
+      grid-template-rows: minmax(68px, 0.9fr) repeat(5, minmax(56px, 1fr));
+      gap: 5px;
+      background: #000000;
+      border: 5px solid #000000;
+      border-radius: 10px;
+      box-shadow: 0 20px 50px rgba(0, 0, 0, 0.65);
+    }
+
+    .jeopardy-grid.cols-10 {
+      grid-template-columns: repeat(10, minmax(0, 1fr));
+    }
+
+    .cat-cell {
+      background: linear-gradient(180deg, #0b13ff 0%, var(--jeopardy-blue) 55%, var(--jeopardy-blue-dark) 100%);
+      display: flex;
+      flex-direction: column;
+      align-items: center;
+      justify-content: center;
+      text-align: center;
+      padding: 6px 4px;
+      border-radius: 3px;
+      user-select: none;
+    }
+
+    .clue-tile {
+      background: linear-gradient(180deg, #0b13ff 0%, var(--jeopardy-blue) 60%, var(--jeopardy-blue-dark) 100%);
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      border-radius: 3px;
+      cursor: pointer;
+      user-select: none;
+      position: relative;
+      transition: transform 0.16s ease, filter 0.16s ease, box-shadow 0.16s ease;
+    }
+
+    .clue-tile:hover:not(.played) {
+      filter: brightness(1.18);
+      transform: scale(1.03);
+      z-index: 2;
+      box-shadow: 0 0 0 2px rgba(255, 204, 0, 0.9), 0 8px 24px rgba(6, 12, 233, 0.7);
+    }
+
+    .clue-tile:active:not(.played) {
+      transform: scale(0.97);
+    }
+
+    .clue-tile.played {
+      background: #03074a;
+      cursor: pointer;
+      opacity: 0.45;
+    }
+
+    .clue-tile.played .tile-value {
+      opacity: 0;
+    }
+
+    /* 3D Flip-Outward Clue Modal */
+    .perspective-stage {
+      perspective: 1400px;
+    }
+
+    .flip-card {
+      transform-style: preserve-3d;
+      transition: transform 0.65s cubic-bezier(0.22, 1, 0.36, 1);
+      position: relative;
+      width: 100%;
+      height: 100%;
+    }
+
+    .flip-card.is-flipped {
+      transform: rotateY(180deg);
+    }
+
+    .flip-face {
+      backface-visibility: hidden;
+      -webkit-backface-visibility: hidden;
+      position: absolute;
+      inset: 0;
+      border-radius: 16px;
+      display: flex;
+      flex-direction: column;
+      overflow: hidden;
+    }
+
+    .flip-front {
+      background: radial-gradient(circle at 50% 35%, #1620ff 0%, var(--jeopardy-blue) 55%, #03067a 100%);
+      border: 4px solid #000;
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.85), inset 0 0 60px rgba(0, 0, 0, 0.35);
+    }
+
+    .flip-back {
+      background: radial-gradient(circle at 50% 35%, #0c4a6e 0%, #072f4a 60%, #021829 100%);
+      border: 4px solid var(--jeopardy-gold);
+      box-shadow: 0 24px 70px rgba(0, 0, 0, 0.85);
+      transform: rotateY(180deg);
+    }
+
+    @keyframes popIn3D {
+      0% {
+        opacity: 0;
+        transform: scale(0.25) rotateX(40deg) rotateY(-15deg);
+      }
+      100% {
+        opacity: 1;
+        transform: scale(1) rotateX(0deg) rotateY(0deg);
+      }
+    }
+
+    .clue-overlay-enter {
+      animation: popIn3D 0.42s cubic-bezier(0.16, 1, 0.3, 1) forwards;
+    }
+
+    @keyframes pulseScore {
+      0% { transform: scale(1); }
+      40% { transform: scale(1.18); }
+      100% { transform: scale(1); }
+    }
+
+    .score-pop {
+      animation: pulseScore 0.35s ease;
+    }
+
+    /* Confetti canvas */
+    #confettiCanvas {
+      position: fixed;
+      inset: 0;
+      pointer-events: none;
+      z-index: 120;
+    }
+
+    /* Subtle scrollbar */
+    ::-webkit-scrollbar { height: 6px; width: 6px; }
+    ::-webkit-scrollbar-track { background: #020630; }
+    ::-webkit-scrollbar-thumb { background: #1e2a78; border-radius: 99px; }
+  </style>
+</head>
+<body class="min-h-screen flex flex-col select-none">
+
+  <canvas id="confettiCanvas"></canvas>
+
+  <!-- TOP BROADCAST BAR -->
+  <header class="w-full bg-[#020526]/95 border-b border-blue-900/70 px-3 sm:px-5 py-2.5 flex flex-wrap items-center justify-between gap-2 z-30">
+    <div class="flex items-center gap-3">
+      <div class="bg-[#060ce9] border border-yellow-400/70 rounded-lg px-2.5 py-1 shadow-lg">
+        <span class="font-display font-bold text-lg sm:text-2xl tracking-wider text-white jeopardy-shadow">JEOPARDY!</span>
+      </div>
+      <div class="hidden sm:block leading-tight">
+        <p class="font-display text-xs tracking-[0.2em] text-yellow-400 uppercase">NYE Cabin Edition</p>
+        <p id="statusSubtitle" class="text-[11px] text-blue-200/80">9 Friends · Demo Clues Loaded</p>
+      </div>
+    </div>
+
+    <!-- Round Tabs -->
+    <div class="flex items-center bg-[#01031a] p-1 rounded-xl border border-blue-900/60 gap-1">
+      <button id="btnRound1" onclick="switchView('round1')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-display font-semibold tracking-wider uppercase transition bg-[#060ce9] text-yellow-400 shadow">
+        Round 1
+      </button>
+      <button id="btnRound2" onclick="switchView('round2')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-display font-semibold tracking-wider uppercase transition text-blue-200 hover:text-white">
+        Double Jeopardy!
+      </button>
+      <button id="btnFinal" onclick="switchView('final')" class="px-3 py-1.5 rounded-lg text-xs sm:text-sm font-display font-semibold tracking-wider uppercase transition text-blue-200 hover:text-white">
+        Final Jeopardy!
+      </button>
+    </div>
+
+    <!-- Utility Controls -->
+    <div class="flex items-center gap-1.5 sm:gap-2">
+      <button id="btnToggleAustinC" onclick="toggleAustinCColumn()" title="Include or exclude Austin C as a 10th category column"
+        class="px-2.5 py-1.5 rounded-lg text-xs font-semibold border transition bg-blue-950/70 border-blue-700/60 text-blue-200 hover:border-yellow-400/70 hover:text-white">
+        <i class="fa-solid fa-user-plus mr-1"></i><span class="hidden md:inline">Austin C Col:</span> <span id="austinCState">OFF</span>
+      </button>
+      <button onclick="openImportModal()" class="px-2.5 py-1.5 rounded-lg text-xs font-semibold bg-yellow-400 hover:bg-yellow-300 text-[#020630] transition shadow">
+        <i class="fa-solid fa-file-import mr-1"></i>Import / Settings
+      </button>
+      <button id="btnSound" onclick="toggleSound()" title="Toggle Sound Effects"
+        class="w-8 h-8 rounded-lg flex items-center justify-center bg-blue-950/70 border border-blue-700/60 text-yellow-400 hover:bg-blue-900 transition">
+        <i id="soundIcon" class="fa-solid fa-volume-high text-xs"></i>
+      </button>
+      <button onclick="toggleFullscreen()" title="Fullscreen TV Mode"
+        class="w-8 h-8 rounded-lg flex items-center justify-center bg-blue-950/70 border border-blue-700/60 text-blue-200 hover:text-white hover:bg-blue-900 transition">
+        <i class="fa-solid fa-expand text-xs"></i>
+      </button>
+    </div>
+  </header>
+
+  <!-- MAIN STAGE -->
+  <main class="flex-1 flex flex-col justify-between p-2 sm:p-4 gap-3 overflow-hidden">
+
+    <!-- BOARD VIEW (Round 1 & Round 2) -->
+    <section id="boardSection" class="flex-1 flex flex-col min-h-0 overflow-x-auto">
+      <div id="jeopardyGrid" class="jeopardy-grid flex-1 w-full min-w-[780px] min-h-[420px]"></div>
+    </section>
+
+    <!-- FINAL JEOPARDY VIEW -->
+    <section id="finalSection" class="hidden flex-1 flex-col items-center justify-center gap-4 max-w-6xl mx-auto w-full py-2">
+      <div class="w-full rounded-2xl border-4 border-black bg-gradient-to-b from-[#0b13ff] via-[#060ce9] to-[#04089e] p-6 sm:p-10 text-center shadow-2xl relative overflow-hidden">
+        <p class="font-display text-sm sm:text-base tracking-[0.3em] text-yellow-400 uppercase mb-2">Final Jeopardy!</p>
+
+        <!-- Stage 1: Category -->
+        <div id="fjStageCategory">
+          <h2 id="fjCategoryTitle" class="font-display font-bold text-4xl sm:text-6xl uppercase text-white jeopardy-shadow-lg my-4">
+            Cabin Confessions
+          </h2>
+          <p class="text-blue-100/90 text-sm sm:text-base mb-6">Lock in your wagers below before revealing the clue.</p>
+          <button onclick="setFinalStage('clue')" class="px-6 py-3 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-[#020630] font-display font-bold text-lg tracking-wider uppercase shadow-lg transition">
+            Reveal Final Clue <i class="fa-solid fa-arrow-right ml-2"></i>
+          </button>
+        </div>
+
+        <!-- Stage 2: Clue + Timer -->
+        <div id="fjStageClue" class="hidden">
+          <p id="fjClueText" class="font-display font-semibold text-2xl sm:text-4xl uppercase text-white jeopardy-shadow leading-snug max-w-4xl mx-auto my-4"></p>
+          <div class="max-w-xl mx-auto mt-6 mb-4">
+            <div class="w-full h-3 bg-black/50 rounded-full overflow-hidden border border-yellow-400/30">
+              <div id="fjTimerBar" class="h-full bg-yellow-400 transition-all duration-1000 ease-linear" style="width: 100%;"></div>
+            </div>
+            <p id="fjTimerLabel" class="font-display text-yellow-400 text-lg mt-1.5 tracking-widest">30s</p>
+          </div>
+          <div class="flex flex-wrap justify-center gap-3">
+            <button onclick="startFinalTimer()" class="px-5 py-2.5 rounded-xl bg-blue-950/90 border border-yellow-400/70 text-yellow-400 hover:bg-blue-900 font-display font-semibold uppercase tracking-wider">
+              <i class="fa-solid fa-clock mr-1.5"></i>Start 30s Timer
+            </button>
+            <button onclick="setFinalStage('answer')" class="px-6 py-2.5 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-[#020630] font-display font-bold uppercase tracking-wider shadow-lg">
+              Reveal Answer
+            </button>
+            <button onclick="setFinalStage('category')" class="px-4 py-2.5 rounded-xl bg-black/40 hover:bg-black/60 text-blue-100 text-sm font-semibold">
+              Back
+            </button>
+          </div>
+        </div>
+
+        <!-- Stage 3: Answer -->
+        <div id="fjStageAnswer" class="hidden">
+          <p class="font-display text-xs tracking-[0.25em] text-yellow-400 uppercase mb-1">Correct Response</p>
+          <h2 id="fjAnswerText" class="font-display font-bold text-3xl sm:text-5xl uppercase text-white jeopardy-shadow-lg my-4"></h2>
+          <p class="text-blue-100/90 text-sm mb-5">Mark each player/team Correct (+Wager) or Wrong (−Wager), then crown the winner!</p>
+          <div class="flex flex-wrap justify-center gap-3">
+            <button onclick="crownWinner()" class="px-6 py-2.5 rounded-xl bg-emerald-400 hover:bg-emerald-300 text-[#020630] font-display font-bold uppercase tracking-wider shadow-lg">
+              <i class="fa-solid fa-trophy mr-1.5"></i>Crown Winner 🎉
+            </button>
+            <button onclick="setFinalStage('category')" class="px-4 py-2.5 rounded-xl bg-black/40 hover:bg-black/60 text-blue-100 text-sm font-semibold">
+              Reset Final
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Final Wagers Grid -->
+      <div class="w-full bg-[#020526]/95 border border-blue-900/70 rounded-2xl p-4">
+        <div class="flex items-center justify-between mb-3">
+          <h3 class="font-display text-sm tracking-widest uppercase text-yellow-400">Wagers &amp; Final Scoring</h3>
+          <button onclick="setFinalStage('category')" class="text-xs text-blue-300 hover:text-white underline">Edit in Import / Settings</button>
+        </div>
+        <div id="fjWagersGrid" class="grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5"></div>
+      </div>
+    </section>
+
+    <!-- PERSISTENT LIVE SCOREBOARD -->
+    <footer class="w-full bg-[#020526]/95 border border-blue-900/70 rounded-xl px-3 py-2.5 shadow-xl">
+      <div class="flex flex-wrap items-center justify-between gap-2 mb-2">
+        <div class="flex items-center gap-2">
+          <span class="font-display text-xs tracking-[0.2em] text-yellow-400 uppercase">Scoreboard</span>
+          <div class="flex bg-[#01031a] rounded-lg p-0.5 border border-blue-900/60">
+            <button id="btnModePlayers" onclick="setScoreMode('players')" class="px-2.5 py-1 rounded text-[11px] font-semibold bg-[#060ce9] text-white transition">
+              10 Players
+            </button>
+            <button id="btnModeTeams" onclick="setScoreMode('teams')" class="px-2.5 py-1 rounded text-[11px] font-semibold text-blue-300 hover:text-white transition">
+              5 Teams of 2
+            </button>
+          </div>
+        </div>
+        <div class="flex items-center gap-2">
+          <span class="text-[11px] text-blue-300/80 hidden sm:inline">Shortcuts: <kbd class="px-1.5 py-0.5 rounded bg-blue-950 border border-blue-800 text-[10px]">Space</kbd> Flip · <kbd class="px-1.5 py-0.5 rounded bg-blue-950 border border-blue-800 text-[10px]">Esc</kbd> Close</span>
+          <button onclick="resetScores()" class="px-2.5 py-1 rounded-lg text-[11px] font-semibold bg-rose-950/70 border border-rose-800/60 text-rose-200 hover:bg-rose-900 transition">
+            Reset Scores
+          </button>
+        </div>
+      </div>
+      <div id="scoreboardGrid" class="grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-2"></div>
+    </footer>
+  </main>
+
+  <!-- 3D FLIP-OUTWARD CLUE OVERLAY MODAL -->
+  <div id="clueModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-6">
+    <div id="clueOverlayStage" class="perspective-stage w-full max-w-5xl h-[min(86vh,680px)]">
+      <div id="flipCard" class="flip-card">
+
+        <!-- FRONT FACE: CLUE -->
+        <div class="flip-face flip-front p-5 sm:p-8 justify-between">
+          <div class="flex items-center justify-between gap-2">
+            <div>
+              <p id="modalOwner" class="font-display text-xs sm:text-sm tracking-[0.2em] text-yellow-400 uppercase"></p>
+              <h3 id="modalCategory" class="font-display font-bold text-lg sm:text-2xl text-white uppercase tracking-wide"></h3>
+            </div>
+            <div class="flex items-center gap-3">
+              <span id="modalValue" class="font-display font-bold text-2xl sm:text-4xl text-yellow-400 jeopardy-shadow"></span>
+              <button onclick="closeClueModal(true)" title="Close & Mark Played (Esc)" class="w-9 h-9 rounded-full bg-black/40 hover:bg-black/70 text-white flex items-center justify-center transition">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="flex-1 flex flex-col items-center justify-center text-center px-2 sm:px-8 my-4">
+            <p id="modalClueText" class="font-display font-semibold text-2xl sm:text-4xl md:text-5xl uppercase text-white jeopardy-shadow-lg leading-tight"></p>
+            <div id="clueTimerWrap" class="hidden mt-6 w-full max-w-md">
+              <div class="h-2.5 bg-black/50 rounded-full overflow-hidden">
+                <div id="clueTimerBar" class="h-full bg-yellow-400 transition-all duration-1000 ease-linear" style="width: 100%;"></div>
+              </div>
+              <p id="clueTimerLabel" class="font-display text-yellow-400 text-base mt-1 tracking-widest"></p>
+            </div>
+          </div>
+
+          <!-- Front Controls -->
+          <div class="flex flex-wrap items-center justify-between gap-3 pt-3 border-t border-white/15">
+            <div class="flex items-center gap-1.5">
+              <span class="text-[11px] uppercase tracking-wider text-blue-200 mr-1">Timer:</span>
+              <button onclick="startClueTimer(5)" class="px-2.5 py-1.5 rounded-lg bg-black/35 hover:bg-black/60 text-xs font-semibold text-yellow-300 border border-white/15">5s</button>
+              <button onclick="startClueTimer(15)" class="px-2.5 py-1.5 rounded-lg bg-black/35 hover:bg-black/60 text-xs font-semibold text-yellow-300 border border-white/15">15s</button>
+              <button onclick="startClueTimer(30)" class="px-2.5 py-1.5 rounded-lg bg-black/35 hover:bg-black/60 text-xs font-semibold text-yellow-300 border border-white/15">30s</button>
+            </div>
+
+            <button onclick="toggleFlipAnswer()" class="px-6 py-2.5 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-[#020630] font-display font-bold text-base sm:text-lg tracking-wider uppercase shadow-lg transition">
+              Reveal Answer <i class="fa-solid fa-rotate ml-2"></i>
+            </button>
+
+            <button onclick="togglePlayedFromModal()" id="btnModalPlayedToggle" class="px-3 py-1.5 rounded-lg bg-black/35 hover:bg-black/60 text-xs font-semibold text-blue-100 border border-white/15">
+              Keep Unplayed
+            </button>
+          </div>
+        </div>
+
+        <!-- BACK FACE: ANSWER + INLINE SCORING -->
+        <div class="flip-face flip-back p-5 sm:p-8 justify-between">
+          <div class="flex items-center justify-between gap-2">
+            <span class="font-display text-xs sm:text-sm tracking-[0.25em] text-yellow-400 uppercase">Correct Response</span>
+            <div class="flex items-center gap-2">
+              <button onclick="toggleFlipAnswer()" class="px-3 py-1.5 rounded-lg bg-white/10 hover:bg-white/20 text-xs font-semibold text-white">
+                <i class="fa-solid fa-rotate-left mr-1"></i>View Clue
+              </button>
+              <button onclick="closeClueModal(true)" class="w-9 h-9 rounded-full bg-black/40 hover:bg-black/70 text-white flex items-center justify-center">
+                <i class="fa-solid fa-xmark"></i>
+              </button>
+            </div>
+          </div>
+
+          <div class="flex-1 flex flex-col items-center justify-center text-center px-2 sm:px-8 my-2">
+            <p id="modalAnswerText" class="font-display font-bold text-3xl sm:text-5xl md:text-6xl uppercase text-yellow-400 jeopardy-shadow-lg leading-tight"></p>
+          </div>
+
+          <!-- Inline Quick-Scoring Panel -->
+          <div class="bg-black/35 rounded-xl p-3 border border-white/10">
+            <p class="font-display text-[11px] tracking-[0.2em] uppercase text-blue-200 mb-2 text-center">
+              Quick Score (<span id="modalScoreValLabel" class="text-yellow-400">$100</span>)
+            </p>
+            <div id="modalQuickScoreGrid" class="grid grid-cols-2 sm:grid-cols-5 gap-1.5 max-h-40 overflow-y-auto pr-1"></div>
+          </div>
+
+          <div class="flex justify-center mt-3">
+            <button onclick="closeClueModal(true)" class="px-7 py-2.5 rounded-xl bg-yellow-400 hover:bg-yellow-300 text-[#020630] font-display font-bold text-base tracking-wider uppercase shadow-lg transition">
+              Return to Board <i class="fa-solid fa-check ml-1.5"></i>
+            </button>
+          </div>
+        </div>
+
+      </div>
+    </div>
+  </div>
+
+  <!-- IMPORT / SETTINGS MODAL (ZERO-SPOILER GOOGLE SHEETS & CSV) -->
+  <div id="importModal" class="hidden fixed inset-0 z-50 flex items-center justify-center bg-black/80 backdrop-blur-sm p-3 sm:p-6">
+    <div class="w-full max-w-2xl max-h-[90vh] overflow-y-auto bg-[#040a36] border border-blue-700/70 rounded-2xl p-5 sm:p-6 shadow-2xl">
+      <div class="flex items-center justify-between mb-4">
+        <div>
+          <h2 class="font-display font-bold text-2xl text-yellow-400 uppercase tracking-wide">Import Clues &amp; Settings</h2>
+          <p class="text-xs text-blue-200/80">Load from your shared Google Sheet without spoiling the answers for yourself.</p>
+        </div>
+        <button onclick="closeImportModal()" class="w-8 h-8 rounded-full bg-white/10 hover:bg-white/20 text-white flex items-center justify-center">
+          <i class="fa-solid fa-xmark"></i>
+        </button>
+      </div>
+
+      <!-- Zero-Spoiler Toggle -->
+      <div class="flex items-center justify-between bg-[#020624] border border-blue-900/70 rounded-xl p-3 mb-4">
+        <div>
+          <p class="text-sm font-semibold text-white">Zero-Spoiler Mode</p>
+          <p class="text-xs text-blue-300/80">Hides clue &amp; answer text during import—only shows load confirmations.</p>
+        </div>
+        <input id="zeroSpoilerCheck" type="checkbox" checked class="w-5 h-5 accent-yellow-400 cursor-pointer" />
+      </div>
+
+      <!-- Google Sheet Import -->
+      <div class="bg-[#020624] border border-blue-900/70 rounded-xl p-4 mb-4">
+        <label class="block font-display text-xs tracking-widest uppercase text-yellow-400 mb-1.5">1. Fetch from Shared Google Sheet Link</label>
+        <p class="text-[11px] text-blue-200/80 mb-2">Sheet must be set to "Anyone with the link can view" (or published to web). Each member's tab name should match their name (e.g., <code>Austin D</code>, <code>Benson</code>, etc.).</p>
+        <div class="flex flex-col sm:flex-row gap-2">
+          <input id="sheetUrlInput" type="text" placeholder="Paste Google Sheet URL or Sheet ID..."
+            class="flex-1 px-3 py-2 rounded-lg bg-[#050d44] border border-blue-800 text-sm text-white placeholder-blue-400/50 focus:outline-none focus:border-yellow-400" />
+          <button onclick="importFromGoogleSheet()" class="px-4 py-2 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-[#020630] font-bold text-sm whitespace-nowrap transition">
+            Fetch Tabs
+          </button>
+        </div>
+      </div>
+
+      <!-- CSV Upload -->
+      <div class="bg-[#020624] border border-blue-900/70 rounded-xl p-4 mb-4">
+        <label class="block font-display text-xs tracking-widest uppercase text-yellow-400 mb-1.5">2. Upload Member CSV File(s)</label>
+        <p class="text-[11px] text-blue-200/80 mb-2">Select one or more exported tab CSVs (named after the friend, e.g., <code>Grace.csv</code>).</p>
+        <input id="csvFileInput" type="file" accept=".csv" multiple onchange="handleCsvUpload(event)"
+          class="block w-full text-xs text-blue-200 file:mr-3 file:py-2 file:px-4 file:rounded-lg file:border-0 file:text-xs file:font-bold file:bg-blue-700 file:text-white hover:file:bg-blue-600 cursor-pointer" />
+      </div>
+
+      <!-- Status Box -->
+      <div id="importStatus" class="hidden rounded-xl p-3 text-xs font-semibold mb-4 border"></div>
+
+      <!-- Quick Actions -->
+      <div class="flex flex-wrap items-center justify-between gap-2 pt-3 border-t border-blue-900/70">
+        <button onclick="resetToDemoClues()" class="px-3.5 py-2 rounded-lg bg-blue-950 border border-blue-700 text-blue-100 hover:bg-blue-900 text-xs font-semibold">
+          Restore NYE Demo Clues
+        </button>
+        <button onclick="resetPlayedTiles()" class="px-3.5 py-2 rounded-lg bg-blue-950 border border-blue-700 text-blue-100 hover:bg-blue-900 text-xs font-semibold">
+          Un-play All Squares
+        </button>
+        <button onclick="closeImportModal()" class="px-5 py-2 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-[#020630] font-bold text-xs uppercase tracking-wider">
+          Done
+        </button>
+      </div>
+    </div>
+  </div>
+
+  <!-- WINNER TOAST -->
+  <div id="winnerBanner" class="hidden fixed inset-x-0 top-16 z-[110] flex justify-center pointer-events-none px-4">
+    <div class="bg-gradient-to-r from-yellow-400 via-amber-300 to-yellow-400 text-[#020630] px-8 py-4 rounded-2xl shadow-2xl border-4 border-white text-center pointer-events-auto">
+      <p class="font-display text-xs tracking-[0.25em] uppercase font-bold">NYE Cabin Champion</p>
+      <p id="winnerText" class="font-display font-bold text-3xl sm:text-4xl uppercase"></p>
+      <button onclick="document.getElementById('winnerBanner').classList.add('hidden')" class="mt-2 text-xs font-bold underline">Dismiss</button>
+    </div>
+  </div>
+
+  <script>
+    // =========================================================================
+    // CONSTANTS & APPLICATION STATE
+    // =========================================================================
+    const BASE_PLAYERS = ["Austin D", "Benson", "Grace", "Hank", "Jeanette", "Mike", "Kellie", "Lydia", "Nipul"];
+    const ALL_PLAYERS = ["Austin C", ...BASE_PLAYERS];
+    const TEAMS = [
+      { id: "team_1", label: "Austin C & D" },
+      { id: "team_2", label: "Benson & Grace" },
+      { id: "team_3", label: "Hank & Jeanette" },
+      { id: "team_4", label: "Mike & Kellie" },
+      { id: "team_5", label: "Lydia & Nipul" }
+    ];
+    const ROUND_VALUES = {
+      round1: [100, 200, 300, 400, 500],
+      round2: [200, 400, 600, 800, 1000]
+    };
+
+    const state = {
+      currentView: 'round1',
+      includeAustinC: false,
+      scoreMode: 'players',
+      soundEnabled: true,
+      boardData: { round1: {}, round2: {} },
+      played: {},
+      scores: {},
+      displayedScores: {},
+      wagers: {},
+      finalJeopardy: {
+        category: "Cabin Confessions",
+        clue: "This friend is statistically most likely to still be awake arguing about movie plots at 3:00 AM on New Year's Day.",
+        answer: "Who is... (Vote together as a cabin!)"
+      }
+    };
+
+    let activeTileKey = null;
+    let activeClueValue = 0;
+    let clueTimerInterval = null;
+    let fjTimerInterval = null;
+    let audioCtx = null;
+
+    function getActiveOwners() {
+      return state.includeAustinC ? ALL_PLAYERS : BASE_PLAYERS;
+    }
+
+    function getActiveScoreEntities() {
+      return state.scoreMode === 'teams'
+        ? TEAMS
+        : ALL_PLAYERS.map(name => ({ id: name, label: name }));
+    }
+
+    // =========================================================================
+    // WEB AUDIO SOUND EFFECTS
+    // =========================================================================
+    function getAudioCtx() {
+      if (!state.soundEnabled) return null;
+      if (!audioCtx) {
+        const AudioContext = window.AudioContext || window.webkitAudioContext;
+        if (AudioContext) audioCtx = new AudioContext();
+      }
+      if (audioCtx && audioCtx.state === 'suspended') {
+        audioCtx.resume().catch(() => {});
+      }
+      return audioCtx;
+    }
+
+    function playTone(freq, duration = 0.14, type = 'sine', volume = 0.12) {
+      const ctx = getAudioCtx();
+      if (!ctx) return;
+      const osc = ctx.createOscillator();
+      const gain = ctx.createGain();
+      osc.type = type;
+      osc.frequency.setValueAtTime(freq, ctx.currentTime);
+      gain.gain.setValueAtTime(volume, ctx.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + duration);
+      osc.connect(gain);
+      gain.connect(ctx.destination);
+      osc.start();
+      osc.stop(ctx.currentTime + duration);
+    }
+
+    function sfxFlip() { playTone(520, 0.08, 'triangle', 0.1); }
+    function sfxTick() { playTone(880, 0.06, 'square', 0.05); }
+    function sfxCorrect() {
+      playTone(523.25, 0.12, 'triangle', 0.12);
+      setTimeout(() => playTone(659.25, 0.14, 'triangle', 0.12), 90);
+      setTimeout(() => playTone(783.99, 0.22, 'triangle', 0.14), 180);
+    }
+    function sfxWrong() {
+      playTone(220, 0.18, 'sawtooth', 0.1);
+      setTimeout(() => playTone(185, 0.28, 'sawtooth', 0.1), 150);
+    }
+    function sfxFanfare() {
+      const notes = [523.25, 659.25, 783.99, 1046.5];
+      notes.forEach((n, i) => setTimeout(() => playTone(n, 0.28, 'triangle', 0.14), i * 110));
+    }
+
+    // =========================================================================
+    // VIEW SWITCHING & CONTROLS
+    // =========================================================================
+    function switchView(view) {
+      state.currentView = view;
+      const isFinal = view === 'final';
+      document.getElementById('boardSection').classList.toggle('hidden', isFinal);
+      document.getElementById('finalSection').classList.toggle('hidden', !isFinal);
+      document.getElementById('finalSection').classList.toggle('flex', isFinal);
+
+      const tabs = {
+        round1: 'btnRound1',
+        round2: 'btnRound2',
+        final: 'btnFinal'
+      };
+      Object.entries(tabs).forEach(([key, id]) => {
+        const btn = document.getElementById(id);
+        if (key === view) {
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-display font-semibold tracking-wider uppercase transition bg-[#060ce9] text-yellow-400 shadow';
+        } else {
+          btn.className = 'px-3 py-1.5 rounded-lg text-xs sm:text-sm font-display font-semibold tracking-wider uppercase transition text-blue-200 hover:text-white';
+        }
+      });
+
+      if (isFinal) renderFinalJeopardy();
+      else renderBoard();
+    }
+
+    function toggleAustinCColumn() {
+      state.includeAustinC = !state.includeAustinC;
+      document.getElementById('austinCState').textContent = state.includeAustinC ? 'ON' : 'OFF';
+      document.getElementById('statusSubtitle').textContent = `${getActiveOwners().length} Friends · Player Trivia`;
+      renderBoard();
+    }
+
+    function setScoreMode(mode) {
+      state.scoreMode = mode;
+      const btnPlayers = document.getElementById('btnModePlayers');
+      const btnTeams = document.getElementById('btnModeTeams');
+      btnPlayers.className = mode === 'players'
+        ? 'px-2.5 py-1 rounded text-[11px] font-semibold bg-[#060ce9] text-white transition'
+        : 'px-2.5 py-1 rounded text-[11px] font-semibold text-blue-300 hover:text-white transition';
+      btnTeams.className = mode === 'teams'
+        ? 'px-2.5 py-1 rounded text-[11px] font-semibold bg-[#060ce9] text-white transition'
+        : 'px-2.5 py-1 rounded text-[11px] font-semibold text-blue-300 hover:text-white transition';
+      renderScoreboard();
+      if (state.currentView === 'final') renderFinalJeopardy();
+    }
+
+    function toggleSound() {
+      state.soundEnabled = !state.soundEnabled;
+      document.getElementById('soundIcon').className = state.soundEnabled
+        ? 'fa-solid fa-volume-high text-xs'
+        : 'fa-solid fa-volume-xmark text-xs text-blue-400';
+    }
+
+    function toggleFullscreen() {
+      if (!document.fullscreenElement) {
+        document.documentElement.requestFullscreen().catch(() => {});
+      } else {
+        document.exitFullscreen().catch(() => {});
+      }
+    }
+
+    function init() {
+      ALL_PLAYERS.forEach(p => { state.scores[p] = 0; state.displayedScores[p] = 0; state.wagers[p] = 0; });
+      TEAMS.forEach(t => { state.scores[t.id] = 0; state.displayedScores[t.id] = 0; state.wagers[t.id] = 0; });
+      state.boardData = buildDemoData();
+      renderBoard();
+      renderScoreboard();
+    }
+
+    // =========================================================================
+    // DEMO CLUES GENERATOR (All 10 members, Facts & Trivia About Each Player)
+    // =========================================================================
+    function buildDemoData() {
+      const demo = {
+        "Austin C": {
+          r1Cat: "Austin C",
+          r2Cat: "Austin C",
+          r1: [
+            ["This is Austin C's go-to late-night cabin snack.", "What are spicy ramen & salt-and-vinegar chips?"],
+            ["The embarrassing middle school phase Austin C wishes we'd all forget.", "What is wearing basketball shorts in winter with neon socks?"],
+            ["Austin C's most controversial food opinion at the dinner table.", "What is that pineapple belongs on pizza (extra crispy)?"],
+            ["The hidden talent Austin C can pull out after two drinks.", "What is reciting the entire opening monologue of a 2000s movie?"],
+            ["Austin C's proudest 2026 highlight that made it out of the group chat.", "What is organizing this entire NYE cabin trip!"]
+          ],
+          r2: [
+            ["The song Austin C immediately queues whenever they get aux.", "What is 'Mr. Brightside' (no exceptions)?"],
+            ["Austin C's childhood dream job before discovering taxes.", "What is a LEGO master builder / astronaut?"],
+            ["The one thing Austin C will ALWAYS forget to pack on a trip.", "What is a phone charger (or extra socks)?"],
+            ["The app Austin C has the most embarrassing screen time on.", "What is TikTok / Instagram Reels at 2 AM?"],
+            ["Austin C's New Year's resolution that will last roughly 4 days.", "What is 'waking up at 6 AM to work out every day'?"]
+          ]
+        },
+        "Austin D": {
+          r1Cat: "Austin D",
+          r2Cat: "Austin D",
+          r1: [
+            ["Austin D's undefeated go-to order at any brunch spot.", "What is chicken & waffles with iced coffee?"],
+            ["The sports team Austin D defends even when they're having a rough season.", "What is Austin D's ride-or-die hometown team?"],
+            ["The childhood TV show Austin D still quotes unironically.", "What is SpongeBob SquarePants?"],
+            ["Austin D's biggest pet peeve while on a road trip.", "What is someone taking forever at a gas station?"],
+            ["The weirdest impulse purchase Austin D made in 2026.", "What is a gadget they used exactly twice?"]
+          ],
+          r2: [
+            ["The karaoke track Austin D would perform if forced on stage.", "What is 'Don't Stop Believin''?"],
+            ["Austin D's irrational fear that makes zero sense to the group.", "What is deep murky lake water?"],
+            ["The nickname Austin D had growing up that needs a comeback.", "What is [Edit in Sheet]?"],
+            ["Austin D's most-used phrase in the group chat.", "What is 'I'm down for whatever'?"],
+            ["The bucket-list country Austin D wants to visit next.", "What is Japan (for the food alone)?"]
+          ]
+        },
+        "Benson": {
+          r1Cat: "Benson",
+          r2Cat: "Benson",
+          r1: [
+            ["Benson's signature comfort movie they've watched 10+ times.", "What is Inception (or Interstellar)?"],
+            ["The exact time Benson claims they'll be ready vs. when they actually leave.", "What is '5 minutes' (meaning 22 minutes)?"],
+            ["Benson's guilty-pleasure fast food stop at midnight.", "What is Taco Bell?"],
+            ["The board game Benson gets way too competitive playing.", "What is Catan / Uno?"],
+            ["Benson's funniest 2026 text sent to the wrong chat.", "What is a meme meant for someone else?"]
+          ],
+          r2: [
+            ["The superpower Benson says they'd pick first.", "What is teleportation (to skip traffic forever)?"],
+            ["Benson's hot take on movies everyone else loves.", "What is 'It was 45 minutes too long'?"],
+            ["The random trivia topic Benson somehow knows everything about.", "What is niche tech & sci-fi lore?"],
+            ["The first concert Benson ever attended.", "What is [Edit in Sheet]?"],
+            ["Benson's secret weapon in any kitchen cook-off.", "What is garlic butter on literally everything?"]
+          ]
+        },
+        "Grace": {
+          r1Cat: "Grace",
+          r2Cat: "Grace",
+          r1: [
+            ["Grace's non-negotiable morning beverage before speaking to anyone.", "What is an iced oat latte (or matcha)?"],
+            ["The snack Grace always brings enough of to share with the whole cabin.", "What are Trader Joe's seasonal snacks?"],
+            ["Grace's most-rewatched comfort TV show.", "What is Friends / The Office?"],
+            ["The celebrity crush Grace had all over their bedroom wall.", "What is [Edit in Sheet]?"],
+            ["Grace's favorite memory with this friend group in 2026.", "What is our last chaotic dinner together?"]
+          ],
+          r2: [
+            ["The aesthetic Grace is most likely to fall down a Pinterest rabbit hole for.", "What is cozy cabin chic?"],
+            ["Grace's go-to karaoke duet partner in this room.", "Who is whoever grabs the second mic first?"],
+            ["The food Grace refuses to try no matter how good it looks.", "What is [Edit in Sheet]?"],
+            ["Grace's surprisingly accurate party trick.", "What is guessing anyone's exact vibe in 30 seconds?"],
+            ["The travel mishap Grace can finally laugh about now.", "What is almost missing a boarding call?"]
+          ]
+        },
+        "Hank": {
+          r1Cat: "Hank",
+          r2Cat: "Hank",
+          r1: [
+            ["Hank's ideal Saturday morning if nobody texts him.", "What is coffee outside in complete peace?"],
+            ["The outdoor skill Hank insists everyone should know.", "What is starting a proper campfire?"],
+            ["Hank's most controversial music take.", "What is 'Old-school classics beat everything on the radio'?"],
+            ["The dog breed Hank wants (or already spoils rotten).", "What is a Golden Retriever / Lab?"],
+            ["Hank's best dad-joke energy moment of 2026.", "What is a pun so bad the whole room groaned?"]
+          ],
+          r2: [
+            ["Hank's go-to drink order when it's cold outside.", "What is an Old Fashioned (or hot toddy)?"],
+            ["The national park at the top of Hank's list.", "What is Yellowstone / Yosemite?"],
+            ["The household chore Hank secretly doesn't mind doing.", "What is grilling for the whole crew?"],
+            ["Hank's hidden nostalgia obsession from the 2000s.", "What is classic video games?"],
+            ["The one survival item Hank brings into a horror movie.", "What is a flashlight with extra batteries?"]
+          ]
+        },
+        "Jeanette": {
+          r1Cat: "Jeanette",
+          r2Cat: "Jeanette",
+          r1: [
+            ["Jeanette's undefeated pop-culture obsession of 2026.", "What is [Edit in Sheet]?"],
+            ["The song that gets Jeanette onto the dance floor in 0.5 seconds.", "What is 'Dancing Queen' by ABBA?"],
+            ["Jeanette's favorite way to unwind after a long week.", "What is reality TV + a face mask?"],
+            ["The dessert Jeanette can never say no to.", "What is warm chocolate chip cookies?"],
+            ["Jeanette's most iconic group-photo pose.", "What is the effortless candid laugh?"]
+          ],
+          r2: [
+            ["The throwback sitcom Jeanette knows every single word to.", "What is Friends / New Girl?"],
+            ["Jeanette's dream destination for a girls' / friends' trip.", "What is the Amalfi Coast?"],
+            ["The text length Jeanette usually sends when telling a story.", "What is a 3-paragraph masterpiece with cliffhangers?"],
+            ["Jeanette's unexpected celebrity encounter story.", "What is [Edit in Sheet]?"],
+            ["The New Year's vibe Jeanette is manifesting for 2027.", "What is main-character energy only?"]
+          ]
+        },
+        "Mike": {
+          r1Cat: "Mike",
+          r2Cat: "Mike",
+          r1: [
+            ["Mike's signature drink he claims to make better than any bar.", "What is a crisp Margarita (or Aperol Spritz)?"],
+            ["The historical rabbit hole Mike can lecture about for 20 minutes.", "What is literally any major world event?"],
+            ["Mike's go-to excuse when he's running 10 minutes late.", "What is 'Traffic was wild'?"],
+            ["The movie quote Mike drops into normal conversations.", "What is [Edit in Sheet]?"],
+            ["Mike's boldest prediction for 2027.", "What is that we actually plan the next trip before March?"]
+          ],
+          r2: [
+            ["The pizza topping combination Mike always fights for.", "What is pepperoni & hot honey?"],
+            ["Mike's first job ever (and the funniest story from it).", "What is [Edit in Sheet]?"],
+            ["The game show Mike genuinely believes he could win.", "What is Jeopardy! (obviously)?"],
+            ["Mike's favorite lazy-Sunday activity.", "What is naps + watching sports?"],
+            ["The one item Mike brought to the cabin that nobody asked for—but everyone loves.", "What is the mystery snack stash?"]
+          ]
+        },
+        "Kellie": {
+          r1Cat: "Kellie",
+          r2Cat: "Kellie",
+          r1: [
+            ["Kellie's current binge-watch she tells everyone to start tonight.", "What is [Edit in Sheet]?"],
+            ["The coffee/tea order Kellie could recite in her sleep.", "What is an iced vanilla latte?"],
+            ["Kellie's hidden talent that surprises new friends.", "What is [Edit in Sheet]?"],
+            ["The book Kellie finished in one sitting in 2026.", "What is a page-turner thriller?"],
+            ["Kellie's favorite season and why she will die on that hill.", "What is Fall (sweaters & cozy vibes)?"]
+          ],
+          r2: [
+            ["The reality TV show Kellie would definitely win.", "What is Survivor / The Traitors?"],
+            ["Kellie's go-to midnight snack at a cabin.", "What is cheese & crackers (or s'mores)?"],
+            ["The most embarrassing autocorrect Kellie sent recently.", "What is [Edit in Sheet]?"],
+            ["Kellie's number-one travel rule.", "What is always get to the airport 2 hours early?"],
+            ["The song on Kellie's Spotify Wrapped #1 spot.", "What is [Edit in Sheet]?"]
+          ]
+        },
+        "Lydia": {
+          r1Cat: "Lydia",
+          r2Cat: "Lydia",
+          r1: [
+            ["Lydia's favorite animal video genre to send at 1 AM.", "What are chaotic penguins / golden retrievers?"],
+            ["The creative hobby Lydia picked up (or perfected) in 2026.", "What is [Edit in Sheet]?"],
+            ["Lydia's go-to comfort meal on a rainy day.", "What is warm soup & grilled cheese?"],
+            ["The museum or art spot Lydia loved visiting most.", "What is [Edit in Sheet]?"],
+            ["Lydia's signature laugh that instantly makes the whole room laugh.", "What is the silent wheeze-laugh?"]
+          ],
+          r2: [
+            ["The color that dominates Lydia's closet.", "What is neutral/black/green (classic)?"],
+            ["Lydia's childhood pet and its iconic name.", "What is [Edit in Sheet]?"],
+            ["The movie ending that still makes Lydia cry every time.", "What is Pixar's Up / Coco?"],
+            ["Lydia's secret talent in trivia nights.", "What is pulling wild art & culture facts out of nowhere?"],
+            ["The one thing on Lydia's 2027 bucket list.", "What is a big international trip?"]
+          ]
+        },
+        "Nipul": {
+          r1Cat: "Nipul",
+          r2Cat: "Nipul",
+          r1: [
+            ["Nipul's go-to brain teaser or riddle he loves watching friends struggle with.", "What is 'The more of this there is, the less you see'?"],
+            ["The food Nipul will travel across town just to get.", "What is the best local ramen / street tacos?"],
+            ["Nipul's most ambitious 2026 trip or adventure.", "What is [Edit in Sheet]?"],
+            ["The tech gadget Nipul swears changed his life.", "What is noise-canceling headphones?"],
+            ["Nipul's favorite way to kick off New Year's Eve.", "What is good drinks, good food, and great company?"]
+          ],
+          r2: [
+            ["The country at the very top of Nipul's travel bucket list.", "What is Iceland (Northern Lights)?"],
+            ["Nipul's undefeated board-game or trivia strategy.", "What is playing it cool until the final round?"],
+            ["The late-night conversation topic Nipul can go on for hours about.", "What is life, travel, and 'what if' scenarios?"],
+            ["Nipul's go-to movie genre when picking for the group.", "What is a twisty sci-fi thriller?"],
+            ["The one habit Nipul wants to keep going strong in 2027.", "What is making time for trips like this one!"]
+          ]
+        }
+      };
+
+      const round1 = {};
+      const round2 = {};
+      ALL_PLAYERS.forEach(name => {
+        const d = demo[name];
+        round1[name] = {
+          category: name,
+          subtitle: "FACTS & TRIVIA",
+          clues: d.r1.map((c, i) => ({ value: ROUND_VALUES.round1[i], clue: c[0], answer: c[1] }))
+        };
+        round2[name] = {
+          category: name,
+          subtitle: "MORE FACTS",
+          clues: d.r2.map((c, i) => ({ value: ROUND_VALUES.round2[i], clue: c[0], answer: c[1] }))
+        };
+      });
+      return { round1, round2 };
+    }
+
+    // =========================================================================
+    // BOARD RENDERING (Player Name IS the Category)
+    // =========================================================================
+    function renderBoard() {
+      const grid = document.getElementById('jeopardyGrid');
+      const round = state.currentView === 'round2' ? 'round2' : 'round1';
+      const owners = getActiveOwners();
+      const values = ROUND_VALUES[round];
+
+      grid.classList.toggle('cols-10', owners.length === 10);
+      grid.innerHTML = '';
+
+      // Category header row: Player's own name IS the category
+      owners.forEach(owner => {
+        const catObj = state.boardData[round][owner] || { category: owner, subtitle: 'FACTS & TRIVIA' };
+        const cell = document.createElement('div');
+        cell.className = 'cat-cell';
+        cell.innerHTML = `
+          <span class="font-display font-bold text-sm sm:text-base md:text-lg text-white uppercase jeopardy-shadow leading-tight">${escapeHtml(owner)}</span>
+          <span class="font-display text-[9px] sm:text-[10px] text-yellow-400 tracking-widest uppercase leading-none mt-1 opacity-90">${escapeHtml(catObj.subtitle || 'FACTS & TRIVIA')}</span>
+        `;
+        grid.appendChild(cell);
+      });
+
+      // 5 clue rows
+      for (let row = 0; row < 5; row++) {
+        owners.forEach(owner => {
+          const key = `${round}|${owner}|${row}`;
+          const isPlayed = !!state.played[key];
+          const val = values[row];
+
+          const tile = document.createElement('button');
+          tile.className = `clue-tile ${isPlayed ? 'played' : ''}`;
+          tile.onclick = () => openClueModal(round, owner, row);
+          tile.innerHTML = `<span class="tile-value font-display font-bold text-xl sm:text-2xl md:text-3xl text-yellow-400 jeopardy-shadow">$${val}</span>`;
+          grid.appendChild(tile);
+        });
+      }
+    }
+
+    // =========================================================================
+    // 3D FLIP-OUTWARD CLUE MODAL
+    // =========================================================================
+    function openClueModal(round, owner, row) {
+      const key = `${round}|${owner}|${row}`;
+      const catObj = state.boardData[round][owner];
+      const clueObj = catObj.clues[row];
+      const val = ROUND_VALUES[round][row];
+
+      activeTileKey = key;
+      activeClueValue = val;
+
+      document.getElementById('modalOwner').textContent = `FACTS ABOUT ${owner.toUpperCase()}`;
+      document.getElementById('modalCategory').textContent = owner.toUpperCase();
+      document.getElementById('modalValue').textContent = `$${val}`;
+      document.getElementById('modalClueText').textContent = clueObj.clue;
+      document.getElementById('modalAnswerText').textContent = clueObj.answer;
+      document.getElementById('modalScoreValLabel').textContent = `$${val}`;
+
+      clearInterval(clueTimerInterval);
+      document.getElementById('clueTimerWrap').classList.add('hidden');
+
+      const flipCard = document.getElementById('flipCard');
+      flipCard.classList.remove('is-flipped');
+
+      const stage = document.getElementById('clueOverlayStage');
+      stage.classList.remove('clue-overlay-enter');
+      void stage.offsetWidth;
+      stage.classList.add('clue-overlay-enter');
+
+      renderModalQuickScore(val);
+      document.getElementById('clueModal').classList.remove('hidden');
+      document.getElementById('btnModalPlayedToggle').textContent = state.played[key] ? 'Mark Unplayed' : 'Keep Unplayed';
+      sfxFlip();
+    }
+
+    function toggleFlipAnswer() {
+      const flipCard = document.getElementById('flipCard');
+      flipCard.classList.toggle('is-flipped');
+      sfxFlip();
+    }
+
+    function closeClueModal(markPlayed = true) {
+      clearInterval(clueTimerInterval);
+      if (markPlayed && activeTileKey) {
+        state.played[activeTileKey] = true;
+      }
+      document.getElementById('clueModal').classList.add('hidden');
+      activeTileKey = null;
+      renderBoard();
+    }
+
+    function togglePlayedFromModal() {
+      if (!activeTileKey) return;
+      state.played[activeTileKey] = !state.played[activeTileKey];
+      closeClueModal(false);
+    }
+
+    function startClueTimer(seconds) {
+      clearInterval(clueTimerInterval);
+      const wrap = document.getElementById('clueTimerWrap');
+      const bar = document.getElementById('clueTimerBar');
+      const label = document.getElementById('clueTimerLabel');
+      wrap.classList.remove('hidden');
+      let remaining = seconds;
+      bar.style.width = '100%';
+      label.textContent = `${remaining}s`;
+
+      clueTimerInterval = setInterval(() => {
+        remaining--;
+        if (remaining >= 0) {
+          bar.style.width = `${(remaining / seconds) * 100}%`;
+          label.textContent = `${remaining}s`;
+          if (remaining > 0 && remaining <= 5) sfxTick();
+        }
+        if (remaining <= 0) {
+          clearInterval(clueTimerInterval);
+          label.textContent = "TIME'S UP!";
+          sfxWrong();
+        }
+      }, 1000);
+    }
+
+    function renderModalQuickScore(val) {
+      const container = document.getElementById('modalQuickScoreGrid');
+      const entities = getActiveScoreEntities();
+      container.innerHTML = '';
+      entities.forEach(e => {
+        const div = document.createElement('div');
+        div.className = 'flex items-center justify-between gap-1 bg-white/10 rounded-lg px-2 py-1';
+        div.innerHTML = `
+          <span class="text-[11px] font-semibold text-white truncate">${escapeHtml(e.label)}</span>
+          <div class="flex gap-1 shrink-0">
+            <button onclick="adjustScore('${escapeAttr(e.id)}', ${val}, true)" class="px-1.5 py-0.5 rounded bg-emerald-500 hover:bg-emerald-400 text-[#020630] font-bold text-[10px]">+</button>
+            <button onclick="adjustScore('${escapeAttr(e.id)}', ${-val}, true)" class="px-1.5 py-0.5 rounded bg-rose-500 hover:bg-rose-400 text-white font-bold text-[10px]">−</button>
+          </div>
+        `;
+        container.appendChild(div);
+      });
+    }
+
+    // Keyboard shortcuts
+    document.addEventListener('keydown', (e) => {
+      const modalOpen = !document.getElementById('clueModal').classList.contains('hidden');
+      if (!modalOpen) return;
+      if (e.code === 'Space') {
+        e.preventDefault();
+        toggleFlipAnswer();
+      } else if (e.code === 'Escape') {
+        closeClueModal(true);
+      }
+    });
+
+    // =========================================================================
+    // ANIMATED LIVE SCOREBOARD
+    // =========================================================================
+    function adjustScore(id, delta, withSfx = false) {
+      const start = state.scores[id] || 0;
+      const target = start + delta;
+      state.scores[id] = target;
+      if (withSfx) delta >= 0 ? sfxCorrect() : sfxWrong();
+      animateScoreCounter(id, start, target);
+    }
+
+    function animateScoreCounter(id, start, target) {
+      const el = document.getElementById(`score-val-${safeId(id)}`);
+      const card = document.getElementById(`score-card-${safeId(id)}`);
+      if (!el) return;
+
+      if (card) {
+        card.classList.remove('score-pop');
+        void card.offsetWidth;
+        card.classList.add('score-pop');
+      }
+
+      const duration = 350;
+      const startTime = performance.now();
+      function step(now) {
+        const progress = Math.min((now - startTime) / duration, 1);
+        const current = Math.round(start + (target - start) * progress);
+        state.displayedScores[id] = current;
+        el.textContent = formatMoney(current);
+        el.className = `font-display font-bold text-base sm:text-lg ${current < 0 ? 'text-rose-400' : 'text-yellow-400'}`;
+        if (progress < 1) requestAnimationFrame(step);
+      }
+      requestAnimationFrame(step);
+    }
+
+    function renderScoreboard() {
+      const grid = document.getElementById('scoreboardGrid');
+      const entities = getActiveScoreEntities();
+      grid.className = state.scoreMode === 'players'
+        ? 'grid grid-cols-2 sm:grid-cols-5 lg:grid-cols-10 gap-2'
+        : 'grid grid-cols-2 sm:grid-cols-3 md:grid-cols-5 gap-2.5';
+      grid.innerHTML = '';
+
+      entities.forEach(e => {
+        const val = state.scores[e.id] || 0;
+        const card = document.createElement('div');
+        card.id = `score-card-${safeId(e.id)}`;
+        card.className = 'bg-[#040b38] border border-blue-800/70 rounded-lg px-2 py-1.5 flex flex-col items-center text-center';
+        card.innerHTML = `
+          <span class="text-[11px] font-semibold text-blue-100 truncate w-full">${escapeHtml(e.label)}</span>
+          <span id="score-val-${safeId(e.id)}" class="font-display font-bold text-base sm:text-lg ${val < 0 ? 'text-rose-400' : 'text-yellow-400'}">${formatMoney(val)}</span>
+          <div class="flex gap-1 mt-1">
+            <button onclick="adjustScore('${escapeAttr(e.id)}', 100)" class="px-1.5 py-0.5 rounded bg-emerald-600/80 hover:bg-emerald-500 text-[10px] font-bold text-white">+100</button>
+            <button onclick="adjustScore('${escapeAttr(e.id)}', -100)" class="px-1.5 py-0.5 rounded bg-rose-600/80 hover:bg-rose-500 text-[10px] font-bold text-white">-100</button>
+          </div>
+        `;
+        grid.appendChild(card);
+      });
+    }
+
+    function resetScores() {
+      Object.keys(state.scores).forEach(k => { state.scores[k] = 0; state.displayedScores[k] = 0; });
+      renderScoreboard();
+      if (state.currentView === 'final') renderFinalJeopardy();
+    }
+
+    // =========================================================================
+    // FINAL JEOPARDY & CONFETTI
+    // =========================================================================
+    function renderFinalJeopardy() {
+      document.getElementById('fjCategoryTitle').textContent = state.finalJeopardy.category;
+      document.getElementById('fjClueText').textContent = state.finalJeopardy.clue;
+      document.getElementById('fjAnswerText').textContent = state.finalJeopardy.answer;
+
+      const grid = document.getElementById('fjWagersGrid');
+      const entities = getActiveScoreEntities();
+      grid.innerHTML = '';
+      entities.forEach(e => {
+        const wager = state.wagers[e.id] || 0;
+        const box = document.createElement('div');
+        box.className = 'bg-[#040b38] border border-blue-800/70 rounded-xl p-2.5 flex flex-col gap-1.5';
+        box.innerHTML = `
+          <span class="text-xs font-bold text-white truncate">${escapeHtml(e.label)}</span>
+          <input type="number" min="0" step="100" value="${wager}" onchange="state.wagers['${escapeAttr(e.id)}'] = Number(this.value) || 0"
+            placeholder="Wager $" class="w-full px-2 py-1 rounded bg-[#020520] border border-blue-700 text-xs text-yellow-400 font-bold" />
+          <div class="flex gap-1">
+            <button onclick="applyFinalWager('${escapeAttr(e.id)}', 1)" class="flex-1 py-1 rounded bg-emerald-500 hover:bg-emerald-400 text-[#020630] font-bold text-[10px]">+Wager</button>
+            <button onclick="applyFinalWager('${escapeAttr(e.id)}', -1)" class="flex-1 py-1 rounded bg-rose-500 hover:bg-rose-400 text-white font-bold text-[10px]">−Wager</button>
+          </div>
+        `;
+        grid.appendChild(box);
+      });
+    }
+
+    function applyFinalWager(id, mult) {
+      const w = Number(state.wagers[id]) || 0;
+      adjustScore(id, w * mult, true);
+    }
+
+    function setFinalStage(stage) {
+      clearInterval(fjTimerInterval);
+      document.getElementById('fjStageCategory').classList.toggle('hidden', stage !== 'category');
+      document.getElementById('fjStageClue').classList.toggle('hidden', stage !== 'clue');
+      document.getElementById('fjStageAnswer').classList.toggle('hidden', stage !== 'answer');
+      if (stage === 'clue') sfxFlip();
+    }
+
+    function startFinalTimer() {
+      clearInterval(fjTimerInterval);
+      let rem = 30;
+      const bar = document.getElementById('fjTimerBar');
+      const label = document.getElementById('fjTimerLabel');
+      bar.style.width = '100%';
+      label.textContent = '30s';
+      fjTimerInterval = setInterval(() => {
+        rem--;
+        if (rem >= 0) {
+          bar.style.width = `${(rem / 30) * 100}%`;
+          label.textContent = `${rem}s`;
+          if (rem > 0 && rem <= 5) sfxTick();
+        }
+        if (rem <= 0) {
+          clearInterval(fjTimerInterval);
+          label.textContent = "TIME'S UP!";
+          sfxFanfare();
+        }
+      }, 1000);
+    }
+
+    function crownWinner() {
+      const entities = getActiveScoreEntities();
+      let best = entities[0];
+      entities.forEach(e => {
+        if ((state.scores[e.id] || 0) > (state.scores[best.id] || 0)) best = e;
+      });
+      document.getElementById('winnerText').textContent = `${best.label} (${formatMoney(state.scores[best.id] || 0)})`;
+      document.getElementById('winnerBanner').classList.remove('hidden');
+      sfxFanfare();
+      launchConfetti();
+    }
+
+    function launchConfetti() {
+      const canvas = document.getElementById('confettiCanvas');
+      const ctx = canvas.getContext('2d');
+      canvas.width = window.innerWidth;
+      canvas.height = window.innerHeight;
+      const colors = ['#ffcc00', '#060ce9', '#38bdf8', '#34d399', '#f43f5e', '#ffffff'];
+      const pieces = Array.from({ length: 140 }, () => ({
+        x: Math.random() * canvas.width,
+        y: -20 - Math.random() * canvas.height * 0.4,
+        w: 6 + Math.random() * 6,
+        h: 10 + Math.random() * 8,
+        color: colors[Math.floor(Math.random() * colors.length)],
+        vy: 3 + Math.random() * 4,
+        vx: (Math.random() - 0.5) * 2.5,
+        rot: Math.random() * Math.PI
+      }));
+      let frames = 0;
+      function draw() {
+        ctx.clearRect(0, 0, canvas.width, canvas.height);
+        pieces.forEach(p => {
+          p.x += p.vx;
+          p.y += p.vy;
+          p.rot += 0.08;
+          ctx.save();
+          ctx.translate(p.x, p.y);
+          ctx.rotate(p.rot);
+          ctx.fillStyle = p.color;
+          ctx.fillRect(-p.w / 2, -p.h / 2, p.w, p.h);
+          ctx.restore();
+        });
+        frames++;
+        if (frames < 180) requestAnimationFrame(draw);
+        else ctx.clearRect(0, 0, canvas.width, canvas.height);
+      }
+      draw();
+    }
+
+    // =========================================================================
+    // GOOGLE SHEETS & CSV ZERO-SPOILER IMPORT
+    // =========================================================================
+    function openImportModal() { document.getElementById('importModal').classList.remove('hidden'); }
+    function closeImportModal() { document.getElementById('importModal').classList.add('hidden'); }
+
+    function showImportStatus(msg, isError = false) {
+      const box = document.getElementById('importStatus');
+      box.classList.remove('hidden');
+      box.className = isError
+        ? 'rounded-xl p-3 text-xs font-semibold mb-4 border bg-rose-950/70 border-rose-700 text-rose-200'
+        : 'rounded-xl p-3 text-xs font-semibold mb-4 border bg-emerald-950/70 border-emerald-700 text-emerald-200';
+      box.textContent = msg;
+    }
+
+    function extractSheetId(input) {
+      const m = input.match(/\/d\/([a-zA-Z0-9-_]+)/);
+      return m ? m[1] : input.trim();
+    }
+
+    function parseCsvRows(text) {
+      const rows = [];
+      let row = [], cell = '', inQuotes = false;
+      for (let i = 0; i < text.length; i++) {
+        const ch = text[i];
+        if (ch === '"' && inQuotes && text[i + 1] === '"') { cell += '"'; i++; }
+        else if (ch === '"') { inQuotes = !inQuotes; }
+        else if (ch === ',' && !inQuotes) { row.push(cell.trim()); cell = ''; }
+        else if ((ch === '\n' || ch === '\r') && !inQuotes) {
+          if (ch === '\r' && text[i + 1] === '\n') i++;
+          row.push(cell.trim());
+          if (row.some(c => c !== '')) rows.push(row);
+          row = []; cell = '';
+        } else { cell += ch; }
+      }
+      if (cell.length || row.length) { row.push(cell.trim()); rows.push(row); }
+      return rows;
+    }
+
+    function applyMemberCsv(owner, csvText) {
+      const rows = parseCsvRows(csvText);
+      if (rows.length < 2) return false;
+      const clues = [];
+      for (const r of rows) {
+        const joined = r.join(' ').toLowerCase();
+        if (joined.includes('category')) continue;
+        // Expect columns: [Value, Clue, Answer] or [Clue, Answer]
+        if (r.length >= 3 && r[1] && r[2] && !joined.includes('clue') && !joined.includes('answer')) {
+          clues.push({ clue: r[1], answer: r[2] });
+        } else if (r.length === 2 && r[0] && r[1] && !joined.includes('clue')) {
+          clues.push({ clue: r[0], answer: r[1] });
+        }
+      }
+      if (clues.length === 0) return false;
+
+      // Always keep the player's own name as the column category header
+      state.boardData.round1[owner] = {
+        category: owner,
+        subtitle: "FACTS & TRIVIA",
+        clues: ROUND_VALUES.round1.map((v, i) => ({
+          value: v,
+          clue: (clues[i] || clues[0]).clue,
+          answer: (clues[i] || clues[0]).answer
+        }))
+      };
+      state.boardData.round2[owner] = {
+        category: owner,
+        subtitle: clues.length >= 10 ? "MORE FACTS" : "FACTS & TRIVIA",
+        clues: ROUND_VALUES.round2.map((v, i) => ({
+          value: v,
+          clue: (clues[i + 5] || clues[i] || clues[0]).clue,
+          answer: (clues[i + 5] || clues[i] || clues[0]).answer
+        }))
+      };
+      return true;
+    }
+
+    async function importFromGoogleSheet() {
+      const raw = document.getElementById('sheetUrlInput').value;
+      const sheetId = extractSheetId(raw);
+      if (!sheetId) {
+        showImportStatus('Please paste a valid Google Sheet URL or ID.', true);
+        return;
+      }
+      showImportStatus('Fetching member tabs in Zero-Spoiler Mode...');
+      let loadedCount = 0;
+      for (const owner of ALL_PLAYERS) {
+        try {
+          const url = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(owner)}`;
+          const res = await fetch(url);
+          if (res.ok) {
+            const text = await res.text();
+            if (applyMemberCsv(owner, text)) loadedCount++;
+          }
+        } catch (_) {}
+      }
+      renderBoard();
+      if (loadedCount > 0) {
+        const zeroSpoiler = document.getElementById('zeroSpoilerCheck').checked;
+        showImportStatus(zeroSpoiler
+          ? `Zero-Spoiler Import Complete: ${loadedCount}/${ALL_PLAYERS.length} member categories loaded. Answers remain hidden!`
+          : `Loaded ${loadedCount} member tabs from Google Sheets!`);
+        document.getElementById('statusSubtitle').textContent = `${loadedCount} Sheet Tabs Loaded`;
+      } else {
+        showImportStatus('Could not fetch tabs. Make sure the Google Sheet is shared as "Anyone with the link can view" or try uploading CSV files below.', true);
+      }
+    }
+
+    function handleCsvUpload(event) {
+      const files = Array.from(event.target.files || []);
+      if (!files.length) return;
+      let loaded = 0;
+      files.forEach(file => {
+        const matchedOwner = ALL_PLAYERS.find(p => file.name.toLowerCase().includes(p.toLowerCase().replace(' ', '_')) || file.name.toLowerCase().includes(p.toLowerCase()));
+        if (!matchedOwner) return;
+        const reader = new FileReader();
+        reader.onload = (e) => {
+          if (applyMemberCsv(matchedOwner, e.target.result)) loaded++;
+          renderBoard();
+          showImportStatus(`Zero-Spoiler CSV Upload: ${loaded}/${files.length} file(s) loaded cleanly.`);
+        };
+        reader.readAsText(file);
+      });
+    }
+
+    function resetToDemoClues() {
+      state.boardData = buildDemoData();
+      state.played = {};
+      renderBoard();
+      showImportStatus('Restored NYE Cabin demo clues for all 10 members.');
+    }
+
+    function resetPlayedTiles() {
+      state.played = {};
+      renderBoard();
+      showImportStatus('All board squares have been reset to unplayed.');
+    }
+
+    // =========================================================================
+    // HELPERS
+    // =========================================================================
+    function formatMoney(n) {
+      return n < 0 ? `-$${Math.abs(n).toLocaleString()}` : `$${n.toLocaleString()}`;
+    }
+    function safeId(str) { return str.replace(/[^a-zA-Z0-9]/g, '_'); }
+    function escapeHtml(str) {
+      return String(str).replace(/[&<>"']/g, m => ({ '&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;' }[m]));
+    }
+    function escapeAttr(str) { return String(str).replace(/'/g, "\\'"); }
+
+    window.onload = init;
+  </script>
+</body>
+</html>
