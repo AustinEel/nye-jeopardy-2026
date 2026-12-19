@@ -442,7 +442,7 @@
         <label class="block font-display text-xs tracking-widest uppercase text-yellow-400 mb-1.5">1. Fetch from Shared Google Sheet Link</label>
         <p class="text-[11px] text-blue-200/80 mb-2">Sheet must be set to "Anyone with the link can view" (or published to web). Each member's tab name should match their name (e.g., <code>Austin D</code>, <code>Benson</code>, etc.).</p>
         <div class="flex flex-col sm:flex-row gap-2">
-          <input id="sheetUrlInput" type="text" placeholder="Paste Google Sheet URL or Sheet ID..."
+          <input id="sheetUrlInput" type="text" value="1Yq6PhpQ-TI8Vtf8cjOzhelRmI_84AAuY0Zw7fsI2vCU" placeholder="Paste Google Sheet URL or Sheet ID..."
             class="flex-1 px-3 py-2 rounded-lg bg-[#050d44] border border-blue-800 text-sm text-white placeholder-blue-400/50 focus:outline-none focus:border-yellow-400" />
           <button onclick="importFromGoogleSheet()" class="px-4 py-2 rounded-lg bg-yellow-400 hover:bg-yellow-300 text-[#020630] font-bold text-sm whitespace-nowrap transition">
             Fetch Tabs
@@ -1206,40 +1206,63 @@
     }
 
     function extractSheetId(input) {
-      const m = input.match(/\/d\/([a-zA-Z0-9-_]+)/);
-      return m ? m[1] : input.trim();
+      const cleaned = String(input || '').trim();
+      if (!cleaned) return '';
+      if (/\/spreadsheets\/d\/e\//i.test(cleaned)) return '';
+      const m = cleaned.match(/\/d\/([a-zA-Z0-9-_]{20,})/);
+      if (m) return m[1];
+      return /^[a-zA-Z0-9-_]{20,}$/.test(cleaned) ? cleaned : '';
     }
 
     function parseCsvRows(text) {
+      const cleanText = String(text || '').replace(/^\uFEFF/, '');
       const rows = [];
       let row = [], cell = '', inQuotes = false;
-      for (let i = 0; i < text.length; i++) {
-        const ch = text[i];
-        if (ch === '"' && inQuotes && text[i + 1] === '"') { cell += '"'; i++; }
+      for (let i = 0; i < cleanText.length; i++) {
+        const ch = cleanText[i];
+        if (ch === '"' && inQuotes && cleanText[i + 1] === '"') { cell += '"'; i++; }
         else if (ch === '"') { inQuotes = !inQuotes; }
         else if (ch === ',' && !inQuotes) { row.push(cell.trim()); cell = ''; }
         else if ((ch === '\n' || ch === '\r') && !inQuotes) {
-          if (ch === '\r' && text[i + 1] === '\n') i++;
+          if (ch === '\r' && cleanText[i + 1] === '\n') i++;
           row.push(cell.trim());
           if (row.some(c => c !== '')) rows.push(row);
           row = []; cell = '';
         } else { cell += ch; }
       }
-      if (cell.length || row.length) { row.push(cell.trim()); rows.push(row); }
+      if (cell.length || row.length) {
+        row.push(cell.trim());
+        if (row.some(c => c !== '')) rows.push(row);
+      }
       return rows;
     }
 
+    function isHeaderRow(row, rowIndex) {
+      const c0 = (row[0] || '').toLowerCase().trim();
+      const c1 = (row[1] || '').toLowerCase().trim();
+      const c2 = (row[2] || '').toLowerCase().trim();
+      if (c0 === 'value' && c1 === 'clue' && c2 === 'answer') return true;
+      if (c0 === 'clue' && c1 === 'answer' && !c2) return true;
+      if (rowIndex === 0 && (c0 === 'category' || c0 === 'value' || c0 === 'points' || c1 === 'clue' || c2 === 'answer')) return true;
+      return false;
+    }
+
     function applyMemberCsv(owner, csvText) {
-      const rows = parseCsvRows(csvText);
+      const trimmed = String(csvText || '').trimStart();
+      if (!trimmed || trimmed.startsWith('<')) return false;
+      const rows = parseCsvRows(trimmed);
       if (rows.length < 2) return false;
+      // Guard against gviz falling back to the START HERE splash tab
+      if ((rows[0][0] || '').toLowerCase().includes('nye cabin jeopardy')) return false;
+
       const clues = [];
-      for (const r of rows) {
-        const joined = r.join(' ').toLowerCase();
-        if (joined.includes('category')) continue;
+      for (let i = 0; i < rows.length; i++) {
+        const r = rows[i];
+        if (isHeaderRow(r, i)) continue;
         // Expect columns: [Value, Clue, Answer] or [Clue, Answer]
-        if (r.length >= 3 && r[1] && r[2] && !joined.includes('clue') && !joined.includes('answer')) {
+        if (r.length >= 3 && r[1] && r[2]) {
           clues.push({ clue: r[1], answer: r[2] });
-        } else if (r.length === 2 && r[0] && r[1] && !joined.includes('clue')) {
+        } else if (r.length === 2 && r[0] && r[1]) {
           clues.push({ clue: r[0], answer: r[1] });
         }
       }
@@ -1271,30 +1294,45 @@
       const raw = document.getElementById('sheetUrlInput').value;
       const sheetId = extractSheetId(raw);
       if (!sheetId) {
-        showImportStatus('Please paste a valid Google Sheet URL or ID.', true);
+        showImportStatus('Please paste a valid Google Sheet URL (not a /d/e/ publish link) or Sheet ID.', true);
         return;
       }
       showImportStatus('Fetching member tabs in Zero-Spoiler Mode...');
-      let loadedCount = 0;
-      for (const owner of ALL_PLAYERS) {
+      const results = await Promise.all(ALL_PLAYERS.map(async (owner) => {
         try {
           const url = `https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/gviz/tq?tqx=out:csv&sheet=${encodeURIComponent(owner)}`;
           const res = await fetch(url);
-          if (res.ok) {
-            const text = await res.text();
-            if (applyMemberCsv(owner, text)) loadedCount++;
+          if (!res.ok) return { owner, ok: false, reason: `HTTP ${res.status}` };
+          const contentType = (res.headers.get('content-type') || '').toLowerCase();
+          const text = await res.text();
+          if (contentType.includes('text/html') || text.trimStart().startsWith('<')) {
+            return { owner, ok: false, reason: 'auth/HTML page returned' };
           }
-        } catch (_) {}
-      }
+          if (applyMemberCsv(owner, text)) {
+            return { owner, ok: true };
+          }
+          return { owner, ok: false, reason: 'no valid clue rows found' };
+        } catch (err) {
+          return { owner, ok: false, reason: err?.message || 'network/CORS error' };
+        }
+      }));
+
+      const loadedCount = results.filter(r => r.ok).length;
+      const failed = results.filter(r => !r.ok);
       renderBoard();
       if (loadedCount > 0) {
         const zeroSpoiler = document.getElementById('zeroSpoilerCheck').checked;
+        const failNote = failed.length
+          ? ` Failed: ${failed.map(f => `${f.owner} (${f.reason})`).join(', ')}.`
+          : '';
         showImportStatus(zeroSpoiler
-          ? `Zero-Spoiler Import Complete: ${loadedCount}/${ALL_PLAYERS.length} member categories loaded. Answers remain hidden!`
-          : `Loaded ${loadedCount} member tabs from Google Sheets!`);
+          ? `Zero-Spoiler Import Complete: ${loadedCount}/${ALL_PLAYERS.length} member categories loaded. Answers remain hidden!${failNote}`
+          : `Loaded ${loadedCount}/${ALL_PLAYERS.length} member tabs from Google Sheets!${failNote}`,
+          failed.length === ALL_PLAYERS.length);
         document.getElementById('statusSubtitle').textContent = `${loadedCount} Sheet Tabs Loaded`;
       } else {
-        showImportStatus('Could not fetch tabs. Make sure the Google Sheet is shared as "Anyone with the link can view" or try uploading CSV files below.', true);
+        const sampleReason = failed[0]?.reason || 'unknown error';
+        showImportStatus(`Could not fetch tabs (${sampleReason}). Make sure the Google Sheet is shared as "Anyone with the link can view" or try uploading CSV files below.`, true);
       }
     }
 
